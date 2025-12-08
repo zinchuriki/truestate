@@ -1,11 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
+
+
   base: "/truestate/",
-  server: {
+
+  
+  server: command === "serve" ? {
     port: 5173,
     proxy: {
       "/api": {
@@ -13,5 +16,11 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-  },
-});
+  } : undefined,
+
+
+  build: {
+    outDir: "dist",
+    assetsDir: "assets",
+  }
+}));
