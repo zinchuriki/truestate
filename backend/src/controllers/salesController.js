@@ -1,97 +1,98 @@
-const { getSalesData } = require("../services/salesService");
+const Sales = require("../models/sales");
 
-exports.getSales = (req, res) => {
-  let sales = getSalesData();
+const getSales = async (req, res) => {
+  try {
+    const {
+      search = "",
+      gender,
+      ageMin,
+      ageMax,
+      customerRegion,
+      customerType,
+      dateFrom,
+      dateTo,
+      sortBy = "date", 
+      sortOrder = "desc",
+      page = 1,
+      limit = 25,
+    } = req.query;
 
-  const {
-    search,
-    customerRegion,
-    gender,
-    ageMin,
-    ageMax,
-    productCategory,
-    tags,
-    paymentMethod,
-    dateFrom,
-    dateTo,
-    sortBy,
-    sortOrder
-  } = req.query;
+    const pageNum = Number(page);
+    const limitNum = Number(limit);
+    const skip = (pageNum - 1) * limitNum;
 
-  
-  if (search) {
-    const s = search.toLowerCase();
-    sales = sales.filter(item =>
-      item.customerName.toLowerCase().includes(s) ||
-      item.phone.includes(s)
-    );
-  }
+    const query = {};
 
-  
-  if (customerRegion) {
-    const regions = customerRegion.split(",");
-    sales = sales.filter(item => regions.includes(item.customerRegion));
-  }
-
-  
-  if (gender) {
-    const genders = gender.split(",");
-    sales = sales.filter(item => genders.includes(item.gender));
-  }
-
-  
-  if (ageMin) sales = sales.filter(item => item.age >= parseInt(ageMin));
-  if (ageMax) sales = sales.filter(item => item.age <= parseInt(ageMax));
-
-  
-  if (productCategory) {
-    const cats = productCategory.split(",");
-    sales = sales.filter(item => cats.includes(item.productCategory));
-  }
-
-  //  Tags
-  if (tags) {
-    const t = tags.split(",");
-    sales = sales.filter(item =>
-      item.tags.some(tag => t.includes(tag))
-    );
-  }
-
-  //  Payment Method
-  if (paymentMethod) {
-    const methods = paymentMethod.split(",");
-    sales = sales.filter(item => methods.includes(item.paymentMethod));
-  }
-
-  //  Date Range
-  if (dateFrom) sales = sales.filter(item => new Date(item.date) >= new Date(dateFrom));
-  if (dateTo) sales = sales.filter(item => new Date(item.date) <= new Date(dateTo));
-
-  //  Sorting
-  if (sortBy) {
-    sales = sales.sort((a, b) => {
-      const aVal = a[sortBy];
-      const bVal = b[sortBy];
-      return sortOrder === "asc" ? (aVal > bVal ? 1 : -1) : (aVal < bVal ? 1 : -1);
-    });
-  }
-
-  //  Pagination
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const startIndex = (page - 1) * limit;
-  const endIndex = startIndex + limit;
-
-  const paginatedData = sales.slice(startIndex, endIndex);
-
-  res.json({
-    data: paginatedData,
-    pagination: {
-      currentPage: page,
-      totalPages: Math.ceil(sales.length / limit),
-      totalItems: sales.length,
-      hasNext: endIndex < sales.length,
-      hasPrev: startIndex > 0,
+    
+    if (search) {
+      query.$or = [
+        { "Customer Name": new RegExp(search, "i") },
+        { "Phone Number": new RegExp(search, "i") },
+      ];
     }
-  });
+
+    if (gender) query["Gender"] = gender;
+    if (customerRegion) query["Customer Region"] = customerRegion;
+    if (customerType) query["Customer Type"] = customerType;
+
+    if (ageMin || ageMax) {
+      query["Age"] = {};
+      if (ageMin) query["Age"].$gte = Number(ageMin);
+      if (ageMax) query["Age"].$lte = Number(ageMax);
+    }
+
+    if (dateFrom || dateTo) {
+      query["Date"] = {};
+      if (dateFrom) query["Date"].$gte = new Date(dateFrom);
+      if (dateTo) query["Date"].$lte = new Date(dateTo);
+    }
+
+    const totalRecords = await Sales.countDocuments(query);
+
+  
+    const fieldMap = {
+      date: "Date",
+      quantity: "Quantity",
+      customerName: "Customer Name",
+      finalAmount: "Final Amount",
+    };
+
+    const sortField = fieldMap[sortBy] || "Date";
+    const sortValue = sortOrder === "asc" ? 1 : -1;
+
+    const sales = await Sales.find(query)
+      .sort({ [sortField]: sortValue })
+      .skip(skip)
+      .limit(limitNum);
+
+    
+    const formattedData = sales.map((sale) => ({
+      _id: sale._id,
+      customerName: sale["Customer Name"],
+      customerRegion: sale["Customer Region"],
+      gender: sale["Gender"],
+      productName: sale["Product Name"],
+      productCategory: sale["Product Category"],
+      brand: sale["Brand"],
+      quantity: sale["Quantity"],
+      discount: sale["Discount Percentage"],
+      finalAmount: sale["Final Amount"],
+      date: sale["Date"] ? new Date(sale["Date"]) : null,
+      status: sale["Order Status"],
+    }));
+
+    return res.json({
+      data: formattedData,
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalRecords / limitNum),
+      totalRecords,
+      hasNext: pageNum < Math.ceil(totalRecords / limitNum),
+      hasPrev: pageNum > 1,
+    });
+  } catch (err) {
+    console.error("❌ Backend Error:", err);
+    return res.status(500).json({ message: "Server Error" });
+  }
 };
+
+module.exports = { getSales };

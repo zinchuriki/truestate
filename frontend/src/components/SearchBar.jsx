@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const SearchBar = ({ searchTerm, onSearchChange }) => {
   const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm);
 
-  // Debounce the search to avoid too many API calls
-  React.useEffect(() => {
+  // Debounced search
+  useEffect(() => {
     const handler = setTimeout(() => {
-      onSearchChange(localSearchTerm);
-    }, 300);
+      if (localSearchTerm !== searchTerm) {
+        onSearchChange(localSearchTerm);
+      }
+    }, 400);
 
-    return () => {
-      clearTimeout(handler);
-    };
-  }, [localSearchTerm, onSearchChange]);
+    return () => clearTimeout(handler);
+    
+    
+  }, [localSearchTerm, searchTerm]);
 
   return (
     <div className="relative">
