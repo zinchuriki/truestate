@@ -1,7 +1,7 @@
 ﻿# TruEstate Retail Sales Management System
 
 ## Overview
-A comprehensive retail sales management system with search, filtering, sorting, and pagination capabilities. The system processes sales data with advanced filtering options and provides an intuitive user interface for managing retail transactions.
+A comprehensive retail sales management system with search, filtering, sorting, and pagination capabilities. The system processes sales data with advanced filtering options and provides a really intuitive user interface for managing retail transactions.
 
 ## Tech Stack
 - Frontend: React.js with Vite
